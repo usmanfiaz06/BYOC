@@ -28,6 +28,10 @@ const input =
 
 export default function JoinPage() {
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [serverError, setServerError] = useState('');
+  const [bot, setBot] = useState('');
+
   const [linkedin, setLinkedin] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [city, setCity] = useState('');
@@ -43,6 +47,7 @@ export default function JoinPage() {
   const whatsappOk = /^\+?[0-9\s-]{7,}$/.test(whatsapp.trim());
   const errors = {
     name: name.trim().length < 2 ? 'Tell us your name.' : '',
+    email: !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim()) ? 'An email we can reach you at.' : '',
     linkedin: !linkedinOk ? 'A LinkedIn profile link, like linkedin.com/in/your-name' : '',
     whatsapp: !whatsappOk ? 'A number with country code, like +92 300 0000000' : '',
     city: !city ? 'Pick the city you’re in most weeks.' : '',
@@ -56,11 +61,22 @@ export default function JoinPage() {
     setTouched(true);
     if (!valid) return;
     setSending(true);
-    setTimeout(() => {
-      setSending(false);
-      setSent(true);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }, 900);
+    setServerError('');
+    // Where they came from (QR codes and links use ?src=…), recorded with the request.
+    const src = (new URLSearchParams(window.location.search).get('src') || '').slice(0, 40);
+    fetch('/api/join', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, email, linkedin, whatsapp, city, building, meet, give, heard_from: source, source: src || 'join', company_website: bot }),
+    })
+      .then(async (r) => {
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) throw new Error(j.message || 'Something went wrong. Please try again.');
+        setSent(true);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      })
+      .catch((e: Error) => setServerError(e.message))
+      .finally(() => setSending(false));
   };
 
   const err = (k: keyof typeof errors) => (touched ? errors[k] : '');
@@ -101,6 +117,11 @@ export default function JoinPage() {
               <Field label="Your name" error={err('name')}>
                 <input className={input} value={name} onChange={(e) => setName(e.target.value)} placeholder="First and last name" autoComplete="name" />
               </Field>
+              <Field label="Email" error={err('email')}>
+                <input className={input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" autoComplete="email" inputMode="email" />
+              </Field>
+              {/* Hidden from people; bots fill it in. */}
+              <input type="text" name="company_website" value={bot} onChange={(e) => setBot(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
               <Field label="Who would you like to meet?" error={err('meet')}>
                 <textarea rows={2} className={`${input} resize-none`} value={meet} onChange={(e) => setMeet(e.target.value)} placeholder="Someone who’s expanded a software company into Saudi Arabia." />
               </Field>
@@ -147,6 +168,7 @@ export default function JoinPage() {
               <div className="mt-10 flex flex-wrap items-center gap-5">
                 <RollButton type="submit" size="lg">{sending ? 'Sending…' : 'Request an invitation'}</RollButton>
                 {touched && !valid && <span className="text-[14px] text-cherry">A few things above need a look.</span>}
+                {serverError && <span className="text-[14px] text-cherry">{serverError}</span>}
               </div>
             </form>
           </motion.div>

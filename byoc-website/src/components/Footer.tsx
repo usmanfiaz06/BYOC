@@ -6,6 +6,7 @@ import { motion, useAnimationFrame, useMotionValue, useScroll, useSpring, useTra
 import Wordmark from '@/components/brand/Wordmark';
 import { navLinks } from '@/components/Navbar';
 import RollButton from '@/components/ui/RollButton';
+import { postSignup } from '@/lib/subscribe';
 
 /** Giant marquee whose speed and direction follow the scroll. */
 function VelocityMarquee({ text }: { text: string }) {
@@ -43,6 +44,7 @@ function VelocityMarquee({ text }: { text: string }) {
 export default function Footer() {
   const [email, setEmail] = useState('');
   const [done, setDone] = useState(false);
+  const [error, setError] = useState('');
 
   return (
     <footer className="border-t border-line bg-bg">
@@ -87,7 +89,11 @@ export default function Footer() {
               className="mt-5 flex items-center gap-3 border-b border-espresso pb-2"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (/^\S+@\S+\.\S+$/.test(email)) setDone(true);
+                if (!/^\S+@\S+\.\S+$/.test(email)) return setError('Please enter a valid email.');
+                setError('');
+                postSignup({ kind: 'newsletter', email })
+                  .then(() => setDone(true))
+                  .catch((err: Error) => setError(err.message));
               }}
             >
               <input
@@ -101,6 +107,7 @@ export default function Footer() {
               <RollButton type="submit" size="sm">Subscribe</RollButton>
             </form>
           )}
+          {error && !done && <p className="mt-2 text-[14px] text-cherry">{error}</p>}
         </div>
       </div>
       <div className="mx-auto flex max-w-[1600px] flex-col justify-between gap-2 px-4 pb-8 sm:flex-row sm:px-6 lg:px-10">
