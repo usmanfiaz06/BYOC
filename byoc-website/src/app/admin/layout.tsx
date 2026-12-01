@@ -6,6 +6,7 @@ export const metadata: Metadata = { title: 'Desk', robots: { index: false, follo
 
 const tabs = [
   { href: '/admin', label: 'Requests' },
+  { href: '/admin/matches', label: 'Matches' },
   { href: '/admin/broadcast', label: 'Send an email' },
   { href: '/admin/contacts', label: 'Contacts' },
   { href: '/admin/qr', label: 'QR codes' },

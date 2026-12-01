@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     const to = g('testEmail');
     if (!isEmail(to)) return back('Enter an email for the test.');
     if (!emailConfigured()) return back('Sending is not switched on yet (Amazon SES keys missing). The preview below is what people will see.');
-    const fake = { email: normEmail(to), name: 'Test', city: g('city') || null, unsubscribe_token: '00000000-0000-0000-0000-000000000000' };
+    const fake = { email: normEmail(to), name: 'First name', city: g('city') || null, unsubscribe_token: '00000000-0000-0000-0000-000000000000' };
     try {
       await sendEmail(fake, render('broadcast', fake, data));
       return back(`Test sent to ${to}.`);

@@ -9,6 +9,6 @@ export async function POST(req: Request) {
   const origin = new URL(req.url).origin;
   if (!(await isAdmin())) return NextResponse.redirect(new URL('/admin', origin), 303);
   const r = await processOutbox(100);
-  const m = r.ok ? `Sent ${r.sent}, skipped ${r.skipped}, failed ${r.failed}.` : `Not sent: ${r.reason}`;
+  const m = r.ok ? `Sent ${r.sent}, skipped ${r.skipped}, failed ${r.failed}.${r.bulkPaused ? ` Bulk paused: ${r.bulkPaused}.` : ''}` : `Not sent: ${r.reason}`;
   return NextResponse.redirect(new URL(`/admin?msg=${encodeURIComponent(m)}`, origin), 303);
 }

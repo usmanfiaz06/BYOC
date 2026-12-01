@@ -26,6 +26,8 @@ export async function POST(req: Request) {
   if (action === 'approve') {
     await d.from('contacts').update({ member: true, updated_at: new Date().toISOString() }).eq('id', app.contact_id);
     await journeys.approved(app.contact_id, app.id);
+    // New member: look for people they should meet (shown on Matches; nothing is sent).
+    await d.rpc('suggest_matches', { per_person: 3, min_score: 0.05 });
   } else if (notify) {
     await journeys.declined(app.contact_id, app.id);
   }

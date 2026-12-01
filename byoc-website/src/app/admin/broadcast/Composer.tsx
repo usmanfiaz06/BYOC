@@ -5,7 +5,7 @@ import { render } from '@/lib/email/templates';
 
 const field = 'mt-2 w-full border border-ink/20 bg-paper px-3 py-2.5 text-[15px] focus:border-ink focus:outline-none';
 
-const starter = `Since 2020, BYOC has met over coffee in 26 cities. Today it has a new home: [byoc.global](https://www.byoc.global).
+const starter = `BYOC has met over coffee in cities across the world. Today it has a new home: [byoc.global](https://www.byoc.global).
 
 On it you’ll find:
 - The next coffee in {city}
@@ -16,7 +16,7 @@ And one more thing: the BYOC platform is coming. [Join the waitlist](https://www
 
 /** Compose with a live preview of the real email. */
 export default function Composer({ cities }: { cities: string[] }) {
-  const [v, setV] = useState({ subject: 'BYOC has a new home', preheader: 'Since 2020, 212 gatherings in 21 countries. Now a home on the web.', headline: 'BYOC has a new home, {first}.', body: starter, ctaLabel: 'Visit byoc.global', ctaHref: 'https://www.byoc.global', city: '' });
+  const [v, setV] = useState({ subject: 'BYOC has a new home', preheader: 'Our story, the cities, and what’s next, now in one place.', headline: 'BYOC has a new home, {first}.', body: starter, ctaLabel: 'Visit byoc.global', ctaHref: 'https://www.byoc.global', city: '' });
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setV({ ...v, [k]: e.target.value });
   const [audience, setAudience] = useState('all');
   const [reach, setReach] = useState<number | null>(null);
@@ -31,7 +31,7 @@ export default function Composer({ cities }: { cities: string[] }) {
   }, [audience, v.city]);
   const sendAtIso = when ? new Date(when).toISOString() : '';
 
-  const html = useMemo(() => render('broadcast', { email: 'preview@byoc.global', name: 'Ayesha Khan', city: v.city || 'Riyadh', unsubscribe_token: 'preview' }, v).html, [v]);
+  const html = useMemo(() => render('broadcast', { email: 'preview@byoc.global', name: 'First name', city: v.city || 'Riyadh', unsubscribe_token: 'preview' }, v).html, [v]);
 
   return (
     <div className="grid gap-10 lg:grid-cols-2">
@@ -88,7 +88,7 @@ export default function Composer({ cities }: { cities: string[] }) {
       </form>
 
       <div>
-        <p className="text-[14px] font-medium text-ink/60">Preview (as Ayesha in {v.city || 'Riyadh'} would see it)</p>
+        <p className="text-[14px] font-medium text-ink/60">Preview (their first name and city fill in automatically)</p>
         <iframe title="Email preview" srcDoc={html} className="mt-2 h-[900px] w-full border border-ink/15 bg-white" />
       </div>
     </div>

@@ -75,12 +75,12 @@ function layout(r: Recipient, opts: { preheader: string; headline: string; bodyH
 <tr><td style="padding:24px 36px 4px;font:400 16px/1.6 Inter,Helvetica,Arial,sans-serif;color:${C.ink}">
 ${opts.bodyHtml}
 ${opts.cta ? button(opts.cta.label, opts.cta.href) : ''}
-<p style="margin:0 0 4px">Usman and the BYOC team</p>
+<p style="margin:0 0 4px">The BYOC team</p>
 </td></tr>
 <tr><td style="padding:22px 36px 0">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px dashed ${C.ink};border-bottom:1px dashed ${C.ink};font:400 12px/1.9 'Courier New',Courier,monospace;color:${C.ink}">
-<tr><td style="padding:8px 0">1 × Coffee</td><td align="right" style="padding:8px 0">paid by you</td></tr>
-<tr><td style="padding:0 0 8px">Owed to anyone</td><td align="right" style="padding:0 0 8px">0.00</td></tr>
+<tr><td style="padding:8px 0">Coffee</td><td align="right" style="padding:8px 0">paid by you</td></tr>
+<tr><td style="padding:0 0 8px">Owed to anyone</td><td align="right" style="padding:0 0 8px">nothing</td></tr>
 </table></td></tr>
 <tr><td style="padding:28px 36px 32px"><div style="border-top:1px solid ${C.line};padding-top:18px;font:400 13px/1.6 Inter,Helvetica,Arial,sans-serif;color:${C.muted}">
 BYOC · Buy Your Own Coffee · <a href="${SITE_URL}" style="color:${C.muted}">byoc.global</a><br>
@@ -96,7 +96,7 @@ function build(r: Recipient, t: { subject: string; preheader: string; headline: 
     '',
     mdToText(t.body),
     t.cta ? `\n${t.cta.label}: ${t.cta.href}` : '',
-    '\nUsman and the BYOC team',
+    '\nThe BYOC team',
     `\n—\nBYOC · Buy Your Own Coffee · ${SITE_URL}\nUnsubscribe: ${unsubscribeUrl(r)}`,
   ].join('\n');
   return { subject: t.subject, preheader: t.preheader, html, text };
@@ -111,7 +111,12 @@ export type TemplateName =
   | 'subscribed'
   | 'after_gathering'
   | 'follow_up_nudge'
+  | 'intro_ask'
+  | 'intro_made'
   | 'broadcast';
+
+/** Member-written text goes into emails as plain words: no links, no formatting. */
+const plain = (t = '') => t.replace(/[[\]()*<>]/g, '').replace(/\s+/g, ' ').trim();
 
 export function render(name: TemplateName, r: Recipient, data: Record<string, string> = {}): Rendered {
   const f = first(r);
@@ -160,16 +165,16 @@ It isn’t a no. We’ll keep your details and reach out when there’s a better
         subject: 'You’re on the list',
         preheader: 'The BYOC platform opens city by city. You’ll hear first.',
         headline: `You’re on the list, ${f}.`,
-        body: `The BYOC platform is coming: one home for members in 21 countries, so the conversation keeps going between coffees.
+        body: `The BYOC platform is coming: one home for members around the world, so the conversation keeps going between coffees.
 
 We’re opening it city by city, and the waitlist goes first. We’ll email you once, when your city opens. Nothing before that.`,
       });
     case 'waitlist_story':
       return build(r, {
         subject: 'Why we’re building the BYOC platform',
-        preheader: 'It started with one coffee in Islamabad in 2020.',
+        preheader: 'It started with one coffee in Islamabad.',
         headline: 'Why we’re building it.',
-        body: `BYOC started in 2020 because a few of us in Islamabad missed sitting across from someone. 212 gatherings later, it happens in 21 countries.
+        body: `BYOC started during the lockdowns because a few of us in Islamabad missed sitting across from someone. Today it happens in cities across the world.
 
 What we kept hearing after each coffee: “Who was that person I met in Dubai?” “Who has hired in Riyadh before?” “Is anyone from BYOC in Dublin this week?”
 
@@ -211,6 +216,42 @@ One line is enough. “Good to meet you over coffee. Here’s the link I mention
 
 If you have an opportunity worth sharing (a role, an open call, a raise), reply to this email and we’ll consider it for the opportunities page.`,
       });
+    case 'intro_ask': {
+      // Double opt-in: nobody's name or details are shared until both say yes.
+      const seeking = data.side === 'a';
+      const about = plain(data.about);
+      return build(r, {
+        subject: seeking ? 'Someone you might want to meet' : 'Someone could use your help',
+        preheader: 'An introduction, only if you both say yes.',
+        headline: seeking ? `We may have found someone, ${f}.` : `Could you help someone, ${f}?`,
+        body: seeking
+          ? `You told us who you’d like to meet. There’s a member${data.city ? ` in ${plain(data.city)}` : ''} who works on this:
+
+**“${about}”**
+
+If you’d like an introduction, say yes below. We ask them too, and we only share names and details if you both say yes. If not, nothing happens and nobody is told.`
+          : `A member${data.city ? ` in ${plain(data.city)}` : ''} is looking for someone like you. In their words:
+
+**“${about}”**
+
+If you’re open to a coffee with them, say yes below. We ask them too, and we only share names and details if you both say yes. If not, nothing happens and nobody is told.`,
+        cta: { label: 'Yes, introduce us', href: `${SITE_URL}/intro/${data.token}` },
+      });
+    }
+    case 'intro_made': {
+      const name = plain(data.name) || 'your match';
+      const lines = [data.email && `- Email: ${plain(data.email)}`, data.linkedin && `- LinkedIn: ${plain(data.linkedin)}`, data.city && `- City: ${plain(data.city)}`].filter(Boolean).join('\n');
+      return build(r, {
+        subject: `Meet ${name}`,
+        preheader: 'You both said yes. Over to you.',
+        headline: `Meet ${name}.`,
+        body: `You both said yes, so here are the details.
+
+${lines}
+
+${data.why ? `Why we thought of you: **“${plain(data.why)}”**\n\n` : ''}Send the first message this week. Suggest a coffee, and remember rule one: everyone pays for their own.`,
+      });
+    }
     case 'broadcast':
       return build(r, {
         subject: data.subject || 'From BYOC',

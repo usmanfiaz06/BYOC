@@ -28,8 +28,8 @@ Every email has a one-click unsubscribe. People who unsubscribe, bounce or mark 
 
 ## Step 1: Database (Supabase)
 
-1. **Done:** the BYOC project is created and `0001_email_system.sql` is applied.
-2. Apply `0002_outbox_recovery.sql`. I'll do this; it adds crash recovery and campaign progress.
+1. **Done:** the BYOC project is created, and `0001_email_system.sql`, `0002_outbox_recovery.sql` and `0004_matching.sql` are applied.
+2. Nothing to do here.
 3. In Supabase → Project Settings → API keys, copy the **Project URL** and the **secret (service role) key** for Vercel.
 4. **Every-5-minutes sending (free).** After you've chosen your `CRON_SECRET` (step 3 below), open Supabase → SQL Editor. Paste `byoc-website/supabase/migrations/0003_scheduler.sql`, replace `PASTE_CRON_SECRET` with that same value, and run it once. Scheduled sends and follow-ups then go out within 5 minutes of their time.
 
@@ -66,6 +66,7 @@ In Vercel → the BYOC project → Settings → Environment Variables (Productio
 | `SES_WEBHOOK_SECRET` | any long random string (also used in the SNS URL) |
 | `CRON_SECRET` | any long random string |
 | `ADMIN_PASSWORD` | a strong password (at least 10 characters) for /admin |
+| `EMAIL_DAILY_CAP` | optional warm-up limit per 24 hours, e.g. `500` in week one, `2000` in week two; remove once the domain is established |
 
 Then redeploy. The checklist at the top of /admin turns green item by item.
 
@@ -79,6 +80,28 @@ Then redeploy. The checklist at the top of /admin turns green item by item.
 - An email interrupted mid-send is picked up again after 10 minutes.
 - Unsubscribes, bounces and complaints are honoured before every send.
 - No email contents or addresses are written to server logs.
+
+**Staying out of spam and avoiding blocks (built in):**
+- **Pacing:** sends run at 80% of Amazon's per-second limit for the account, read live from Amazon. Bursts are never sent.
+- **Daily allowance:** the system checks how many sends are left in Amazon's rolling 24 hours (and `EMAIL_DAILY_CAP`, if set), then stops and resumes automatically as the allowance frees up. Big lists simply take longer; nothing errors.
+- **Personal emails first:** confirmations, invitations and introductions always go before bulk, and a reserve of the daily allowance is kept for them.
+- **Auto-pause:** if bounces in the last 24 hours exceed 3%, or spam complaints exceed 0.1%, bulk sending pauses on its own (personal emails continue). Amazon reviews accounts at about 5% and 0.1%, so it stops well before that. The /admin page tells you why.
+- **"Slow down" from Amazon:** the email and the rest of its batch wait a minute and retry. This is not counted as a failure.
+- **List hygiene:** permanent bounces and complaints mark the contact and are never emailed again. One-click unsubscribe headers satisfy Gmail's and Yahoo's bulk-sender rules.
+- **Also do in AWS:** SES → Configuration → Suppression list → enable for *Bounces and complaints* (account level), and keep DKIM, custom MAIL FROM and DMARC from step 2 in place.
+- **Warm-up:** for the first big send on a new domain, set `EMAIL_DAILY_CAP=500` and raise it weekly. Send to your most engaged people (members, recent attendees) first.
+
+## Introductions (matching)
+
+Desk → **Matches** pairs members by what they wrote when they requested an invite:
+- **Matching:** each person's *Who would you like to meet?* is matched against everyone else's *What could you help someone with?* and *What are you building?*.
+- **Ranking:** it runs inside Postgres with indexed full-text search, so it stays fast with thousands of members.
+- **Scoring:** a match scores higher when it works **both ways**, or when both people are in the **same city**.
+- **Shortlist:** each person gets at most three suggestions per run.
+- **Run it:** matching runs automatically when you approve someone. **Find new matches** reruns it for everyone.
+- **Reasons:** each suggestion shows why, with the matching words highlighted.
+- **Ask both:** this emails each person separately with what the other person is looking for or can help with, without names. Names, emails and LinkedIn are shared only if **both** say yes, honouring the site's promise: *every introduction is one you asked for*. If either says no, nobody is told.
+- **Previously suggested pairs** are never suggested again.
 
 ## Cost
 
