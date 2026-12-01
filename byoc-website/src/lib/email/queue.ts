@@ -103,8 +103,31 @@ export async function processOutbox(batch = 40): Promise<OutboxResult> {
         .eq('id', job.id);
       failed++;
     }
-    // SES default rate is 1–14 emails/second; stay well under it.
-    await new Promise((r) => setTimeout(r, 120));
+    // SES allows 14+ emails/second in production; ~10/second leaves headroom.
+    await new Promise((r) => setTimeout(r, 90));
   }
   return { ok: true, sent, skipped, failed };
+}
+
+/**
+ * Keep sending until the queue is empty or the time budget runs out. Returns how
+ * many are still due, so the caller can hand off to a fresh run.
+ */
+export async function drain(budgetMs = 45_000) {
+  const until = Date.now() + budgetMs;
+  const total = { sent: 0, skipped: 0, failed: 0 };
+  while (Date.now() < until) {
+    const r = await processOutbox(40);
+    if (!r.ok) return { ...total, more: false, reason: r.reason };
+    total.sent += r.sent; total.skipped += r.skipped; total.failed += r.failed;
+    if (r.sent + r.skipped + r.failed === 0) return { ...total, more: false };
+  }
+  return { ...total, more: true };
+}
+
+/** Start another sending run in a fresh function call (used for big sends). */
+export async function continueDrain(origin: string) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return;
+  await fetch(`${origin}/api/cron/outbox`, { headers: { authorization: `Bearer ${secret}` }, cache: 'no-store' }).catch(() => {});
 }

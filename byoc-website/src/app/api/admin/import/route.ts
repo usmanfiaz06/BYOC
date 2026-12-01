@@ -1,7 +1,7 @@
 import { NextResponse, after } from 'next/server';
 import { isAdmin } from '@/lib/admin';
 import { db, isEmail, upsertContact } from '@/lib/db';
-import { journeys, processOutbox } from '@/lib/email/queue';
+import { continueDrain, journeys } from '@/lib/email/queue';
 
 export const maxDuration = 60;
 
@@ -77,6 +77,6 @@ export async function POST(req: Request) {
       if (followUps && new Date(date).getTime() >= recentCutoff) await journeys.attended(contact.id, city, date);
     }
   }
-  after(() => processOutbox(20).catch(() => {}));
+  after(() => continueDrain(new URL(req.url).origin));
   return back(`Imported: ${added} new, ${updated} updated, ${attended} attendance records, ${invalid} skipped (invalid email).`);
 }

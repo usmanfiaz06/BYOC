@@ -38,6 +38,7 @@ create table if not exists applications (
   created_at timestamptz not null default now()
 );
 create index if not exists applications_status_idx on applications (status, created_at desc);
+create index if not exists applications_contact_idx on applications (contact_id);
 
 create table if not exists attendance (
   id uuid primary key default gen_random_uuid(),
@@ -74,6 +75,8 @@ create table if not exists outbox (
   dedupe_key text unique
 );
 create index if not exists outbox_due_idx on outbox (status, send_after);
+create index if not exists outbox_contact_idx on outbox (contact_id);
+create index if not exists outbox_broadcast_idx on outbox (broadcast_id);
 
 -- Atomically claim a batch of due emails so two cron runs never send the same one.
 create or replace function claim_outbox(batch int)
@@ -93,6 +96,7 @@ as $$
   returning o.*;
 $$;
 revoke all on function claim_outbox(int) from public, anon, authenticated;
+grant execute on function claim_outbox(int) to service_role;
 
 alter table contacts enable row level security;
 alter table applications enable row level security;

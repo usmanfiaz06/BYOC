@@ -1,7 +1,7 @@
 import { NextResponse, after } from 'next/server';
 import { isAdmin } from '@/lib/admin';
 import { db } from '@/lib/db';
-import { journeys, processOutbox } from '@/lib/email/queue';
+import { continueDrain, journeys } from '@/lib/email/queue';
 
 /** Approve or decline an invite request. Approve sends the invitation; decline sends a kind "not this round" (optional). */
 export async function POST(req: Request) {
@@ -29,6 +29,6 @@ export async function POST(req: Request) {
   } else if (notify) {
     await journeys.declined(app.contact_id, app.id);
   }
-  after(() => processOutbox(10).catch(() => {}));
+  after(() => continueDrain(new URL(req.url).origin));
   return NextResponse.redirect(new URL(`/admin?msg=${action === 'approve' ? 'Approved.+Invitation+sent.' : 'Declined.'}`, origin), 303);
 }

@@ -1,7 +1,7 @@
 import { after } from 'next/server';
 import { db, isEmail, upsertContact } from '@/lib/db';
 import { bad, clean, isBot, ok, rateLimited, readBody } from '@/lib/forms';
-import { journeys, processOutbox } from '@/lib/email/queue';
+import { continueDrain, journeys } from '@/lib/email/queue';
 
 /**
  * Platform waitlist (kind=waitlist) and "one email when there's a coffee near you"
@@ -28,6 +28,6 @@ export async function POST(req: Request) {
   });
   if (kind === 'waitlist') await journeys.waitlist(contact.id);
   else await journeys.subscribed(contact.id);
-  after(() => processOutbox(10).catch(() => {}));
+  after(() => continueDrain(new URL(req.url).origin));
   return ok();
 }

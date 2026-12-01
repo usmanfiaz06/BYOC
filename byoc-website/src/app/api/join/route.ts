@@ -1,7 +1,7 @@
 import { after } from 'next/server';
 import { db, isEmail, upsertContact } from '@/lib/db';
 import { bad, clean, isBot, ok, rateLimited, readBody } from '@/lib/forms';
-import { journeys, processOutbox } from '@/lib/email/queue';
+import { continueDrain, journeys } from '@/lib/email/queue';
 
 /** "Request an invitation": saves the person and their answers, sends the confirmation. */
 export async function POST(req: Request) {
@@ -43,6 +43,6 @@ export async function POST(req: Request) {
   if (error) return bad('Something went wrong saving your request. Please try again.', 500);
 
   await journeys.requestReceived(contact.id, app.id);
-  after(() => processOutbox(10).catch(() => {}));
+  after(() => continueDrain(new URL(req.url).origin));
   return ok();
 }

@@ -1,7 +1,7 @@
 import { NextResponse, after } from 'next/server';
 import { isAdmin } from '@/lib/admin';
 import { db, isEmail, normEmail } from '@/lib/db';
-import { enqueue, processOutbox } from '@/lib/email/queue';
+import { continueDrain, enqueue } from '@/lib/email/queue';
 import { emailConfigured, sendEmail } from '@/lib/email/send';
 import { render } from '@/lib/email/templates';
 
@@ -36,6 +36,10 @@ export async function POST(req: Request) {
   }
 
   if (g('confirm') !== 'SEND') return back('Type SEND to confirm.');
+  // Optional schedule: the composer sends an ISO time converted from your local clock.
+  const sendAt = g('sendAt') ? new Date(g('sendAt')) : null;
+  if (sendAt && (isNaN(sendAt.getTime()) || sendAt.getTime() < Date.now() - 60_000)) return back('Pick a send time in the future.');
+  const delayMs = sendAt ? Math.max(0, sendAt.getTime() - Date.now()) : 0;
   let q = d.from('contacts').select('id').eq('status', 'subscribed');
   const audience = g('audience');
   if (audience === 'members') q = q.eq('member', true);
@@ -52,11 +56,15 @@ export async function POST(req: Request) {
 
   const { data: bc, error } = await d
     .from('broadcasts')
-    .insert({ subject: data.subject, body: data.body, segment: { audience, city: g('city') || null }, recipients: ids.length })
+    .insert({ subject: data.subject, body: data.body, segment: { audience, city: g('city') || null, send_at: sendAt?.toISOString() ?? null }, recipients: ids.length })
     .select('id')
     .single();
   if (error) return back(`Could not save: ${error.message}`);
-  await enqueue(ids.map((contactId) => ({ contactId, template: 'broadcast' as const, data, broadcastId: bc.id, dedupeKey: `broadcast:${bc.id}:${contactId}` })));
-  after(() => processOutbox(40).catch(() => {}));
-  return back(`Queued for ${ids.length} people. It sends in batches over the next few minutes.`);
+  await enqueue(ids.map((contactId) => ({ contactId, template: 'broadcast' as const, data, broadcastId: bc.id, delayMs, dedupeKey: `broadcast:${bc.id}:${contactId}` })));
+  if (!sendAt) after(() => continueDrain(new URL(req.url).origin));
+  return back(
+    sendAt
+      ? `Scheduled for ${ids.length} people at ${sendAt.toUTCString().replace(' GMT', ' UTC')}.`
+      : `Sending to ${ids.length} people now. Progress shows below.`,
+  );
 }

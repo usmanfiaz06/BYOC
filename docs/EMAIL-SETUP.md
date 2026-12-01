@@ -28,9 +28,10 @@ Every email has a one-click unsubscribe. People who unsubscribe, bounce or mark 
 
 ## Step 1: Database (Supabase)
 
-1. Create the project (I'll do this once you confirm which Supabase account to use).
-2. I apply `byoc-website/supabase/migrations/0001_email_system.sql`.
-3. In Supabase → Project Settings → API, copy the **Project URL** and the **service_role / secret key**.
+1. **Done:** the BYOC project is created and `0001_email_system.sql` is applied.
+2. Apply `0002_outbox_recovery.sql`. I'll do this; it adds crash recovery and campaign progress.
+3. In Supabase → Project Settings → API keys, copy the **Project URL** and the **secret (service role) key** for Vercel.
+4. **Every-5-minutes sending (free).** After you've chosen your `CRON_SECRET` (step 3 below), open Supabase → SQL Editor. Paste `byoc-website/supabase/migrations/0003_scheduler.sql`, replace `PASTE_CRON_SECRET` with that same value, and run it once. Scheduled sends and follow-ups then go out within 5 minutes of their time.
 
 ## Step 2: Amazon SES
 
@@ -68,7 +69,16 @@ In Vercel → the BYOC project → Settings → Environment Variables (Productio
 
 Then redeploy. The checklist at the top of /admin turns green item by item.
 
-**Scheduled sending:** `vercel.json` runs the sender once a day at 07:00 UTC, which works on every Vercel plan. Emails triggered by a person (requests, approvals, waitlist) go out immediately anyway. On Vercel Pro, change the schedule to every 15 minutes (`*/15 * * * *`) so delayed follow-ups land closer to their exact time.
+**Sending speed:**
+- **Instant emails:** emails triggered by a person (request received, invitation, waitlist) go out immediately.
+- **Big sends:** run continuously at about 10 emails per second until done, so about 3,200 people takes about 6 minutes.
+- **Scheduled sends and follow-ups:** go out via the Supabase scheduler (step 1.4) every 5 minutes, with Vercel's daily run at 07:00 UTC as a backup.
+
+**Nothing gets lost:**
+- Emails wait in a queue until they're sent, with 3 retries.
+- An email interrupted mid-send is picked up again after 10 minutes.
+- Unsubscribes, bounces and complaints are honoured before every send.
+- No email contents or addresses are written to server logs.
 
 ## Cost
 

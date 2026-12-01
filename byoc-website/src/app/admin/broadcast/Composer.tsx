@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { render } from '@/lib/email/templates';
 
 const field = 'mt-2 w-full border border-ink/20 bg-paper px-3 py-2.5 text-[15px] focus:border-ink focus:outline-none';
@@ -18,6 +18,19 @@ And one more thing: the BYOC platform is coming. [Join the waitlist](https://www
 export default function Composer({ cities }: { cities: string[] }) {
   const [v, setV] = useState({ subject: 'BYOC has a new home', preheader: 'Since 2020, 212 gatherings in 21 countries. Now a home on the web.', headline: 'BYOC has a new home, {first}.', body: starter, ctaLabel: 'Visit byoc.global', ctaHref: 'https://www.byoc.global', city: '' });
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setV({ ...v, [k]: e.target.value });
+  const [audience, setAudience] = useState('all');
+  const [reach, setReach] = useState<number | null>(null);
+  const [when, setWhen] = useState('');
+  useEffect(() => {
+    const ctl = new AbortController();
+    fetch(`/api/admin/audience?audience=${audience}&city=${encodeURIComponent(v.city)}`, { signal: ctl.signal })
+      .then((r) => r.json())
+      .then((j) => setReach(typeof j.count === 'number' ? j.count : null))
+      .catch(() => {});
+    return () => ctl.abort();
+  }, [audience, v.city]);
+  const sendAtIso = when ? new Date(when).toISOString() : '';
+
   const html = useMemo(() => render('broadcast', { email: 'preview@byoc.global', name: 'Ayesha Khan', city: v.city || 'Riyadh', unsubscribe_token: 'preview' }, v).html, [v]);
 
   return (
@@ -38,7 +51,7 @@ export default function Composer({ cities }: { cities: string[] }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-[14px] font-medium">
             Who
-            <select id="bc-aud" name="audience" className={field} defaultValue="all">
+            <select id="bc-aud" name="audience" className={field} value={audience} onChange={(e) => setAudience(e.target.value)}>
               <option value="all">Everyone subscribed</option>
               <option value="members">Members only</option>
               <option value="waitlist">Platform waitlist</option>
@@ -59,10 +72,17 @@ export default function Composer({ cities }: { cities: string[] }) {
             <input id="bc-test" name="testEmail" type="email" placeholder="you@byoc.global" className={`${field} mt-0`} />
             <button name="mode" value="test" className="shrink-0 rounded-full border border-ink/30 px-5 text-[14px] font-medium hover:border-ink">Send test</button>
           </div>
-          <p className="mt-6 text-[14px] font-medium">2. Send to the audience</p>
-          <div className="mt-2 flex gap-2">
+          <p className="mt-6 text-[14px] font-medium">
+            2. Send to {reach === null ? 'the audience' : <span className="text-cherry">{reach.toLocaleString('en-US')} {reach === 1 ? 'person' : 'people'}</span>}
+          </p>
+          <label className="mt-3 block text-[13px] text-ink/60">
+            Send later (your time, optional)
+            <input id="bc-when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className={`${field} mt-1`} />
+          </label>
+          <input type="hidden" name="sendAt" value={sendAtIso} />
+          <div className="mt-3 flex gap-2">
             <input id="bc-confirm" name="confirm" placeholder="Type SEND to confirm" className={`${field} mt-0`} autoComplete="off" />
-            <button name="mode" value="send" className="shrink-0 rounded-full bg-ink px-5 text-[14px] font-medium text-paper hover:bg-cherry">Send</button>
+            <button name="mode" value="send" className="shrink-0 rounded-full bg-ink px-5 text-[14px] font-medium text-paper hover:bg-cherry">{when ? 'Schedule' : 'Send now'}</button>
           </div>
         </div>
       </form>
